@@ -175,6 +175,8 @@ npm run db:seed                  # demo data (re-runnable; wipes existing data)
 npm run dev                      # http://localhost:3000
 ```
 
+Manual walkthrough: [docs/MANUAL_TESTING.md](docs/MANUAL_TESTING.md) (sample letters in `docs/sample-letters/`).
+
 Tests: `npm test`, `npm run test:e2e` (first run `npx playwright install chromium`; E2E re-seeds the database).
 
 **Deploying to Vercel:** import the repo, set the same environment variables (with `APP_URL` = your deployment URL), and deploy. `npm run build` runs `prisma generate` automatically; run `npx prisma migrate deploy` against the production database once.
