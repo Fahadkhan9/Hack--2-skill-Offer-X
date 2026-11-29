@@ -10,7 +10,7 @@ npm run dev          # http://localhost:3000
 ```
 
 - Every demo account uses the password **`Demo@12345`**.
-- Sample letters are in [`docs/sample-letters/`](sample-letters): `genuine-nimbus-offer.pdf` and `fake-acme-offer.pdf`.
+- Sample letters are in [`docs/sample-letters/`](sample-letters): numbered test documents, with the exact values to type in [`TEST_DATA.md`](sample-letters/TEST_DATA.md).
 - Tip: use a normal window plus an incognito/private window to stay signed in as two people at once.
 
 | Short name | E-mail |
@@ -56,11 +56,11 @@ npm run dev          # http://localhost:3000
 
 | # | Do | Expect |
 |---|---|---|
-| 4.1 | **Aditya → Upload offer letter**, choose `genuine-nimbus-offer.pdf`. | After a few seconds: *"Details extracted…"*. Company, role, CTC 10,00,000, fixed, variable and dates **auto-filled** by AI. |
+| 4.1 | **Aditya → Upload offer letter**, choose `1-genuine-nimbus-aditya.pdf`. | After a few seconds: *"Details extracted…"*. Company, role, CTC 10,00,000, fixed, variable and dates **auto-filled** by AI. |
 | 4.2 | Change **Total CTC** to `25,00,000` and **Fixed** to `24,00,000`, then submit. | *"Offer submitted"*. Status **Pending verification**. |
 | 4.3 | Upload the **same file** again (correct figures this time). | Error: *"You already uploaded this exact file as OT-…"* (duplicate detection). |
-| 4.4 | **Kabir → Upload**, choose `fake-acme-offer.pdf`, company *Acme Technologies*, role *Senior Software Engineer*, CTC `45,00,000`, fixed `20,00,000`, variable `25,00,000`, joining date `2027-07-01`. | Submitted as **Pending**. (Leave the joining date empty and you'll instead see the duplicate check fire: the seed already holds an identical offer for Kabir.) |
-| 4.5 | Upload any `.txt` file renamed to `.pdf`. | *"Only PDF, PNG or JPEG files are accepted."* (checked by file content, not extension). |
+| 4.4 | **Kabir → Upload**, choose `3-fake-acme-kabir.pdf`, company *Acme Technologies*, role *Senior Software Engineer*, CTC `45,00,000`, fixed `20,00,000`, variable `25,00,000`, joining date `2027-07-01`. | Submitted as **Pending**. (Leave the joining date empty and you'll instead see the duplicate check fire: the seed already holds an identical offer for Kabir.) |
+| 4.5 | Upload `6-disguised-text-file.pdf`. | *"Only PDF, PNG or JPEG files are accepted."* (checked by file content, not extension). |
 
 ## 5. HR verification of submitted letters
 
