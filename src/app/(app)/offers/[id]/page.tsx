@@ -168,6 +168,13 @@ export default async function OfferDetailPage({ params, searchParams }: PageProp
 
           {permissions.updateLifecycle && (
             <Card title="Update offer status">
+              <p className="mb-3 text-sm text-slate-700">
+                Current status: <LifecycleBadge status={offer.status} />.{" "}
+                {user.role === "CANDIDATE"
+                  ? "Tell the company whether you accept or decline this offer. The company confirms when you have joined."
+                  : "Withdraw the offer, or confirm that the candidate has joined once they accept."}{" "}
+                This is separate from verification, which confirms the letter is genuine.
+              </p>
               {frozen ? (
                 <p className="text-slate-700">This offer is {humanize(offer.verificationStatus).toLowerCase()} and can no longer change.</p>
               ) : nextStatuses.length === 0 ? (
