@@ -1,0 +1,301 @@
+// OfferTrust data model.
+// Two independent status machines exist on every offer, mirroring the problem statement:
+//   - verificationStatus: Verified / Pending Verification / Rejected / Expired
+//   - status (lifecycle):  Offered / Accepted / Declined / Withdrawn / Joined
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CANDIDATE
+  HR
+  COMPANY_ADMIN
+  COORDINATOR
+  ADMIN
+}
+
+enum OrgVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum VerificationStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+  EXPIRED
+}
+
+enum OfferStatus {
+  OFFERED
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  JOINED
+}
+
+enum OfferSource {
+  COMPANY_ISSUED
+  CANDIDATE_UPLOADED
+}
+
+enum ConsentField {
+  COMPANY_ROLE
+  CTC
+  FIXED
+  VARIABLE
+  STATUS
+}
+
+enum SubjectType {
+  USER
+  ORGANIZATION
+}
+
+enum ReportCategory {
+  FAKE_OFFER
+  MISLEADING_COMPENSATION
+  IDENTITY_MISUSE
+  DUPLICATE_OFFER
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  UNDER_REVIEW
+  UPHELD
+  DISMISSED
+}
+
+enum AppealStatus {
+  PENDING
+  GRANTED
+  DENIED
+}
+
+model User {
+  id             String        @id @default(cuid())
+  email          String        @unique
+  passwordHash   String
+  name           String
+  role           Role
+  college        String?
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  blacklisted    Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+
+  candidateOffers Offer[]          @relation("CandidateOffers")
+  issuedOffers    Offer[]          @relation("IssuedOffers")
+  reviewedOffers  Offer[]          @relation("ReviewedOffers")
+  consents        Consent[]
+  notifications   Notification[]
+  reportsFiled    FraudReport[]    @relation("Reporter")
+  reportsAgainst  FraudReport[]    @relation("ReportedUser")
+  reportsReviewed FraudReport[]    @relation("Reviewer")
+  blacklistings   BlacklistEntry[] @relation("BlacklistedUser")
+  appeals         Appeal[]         @relation("Appellant")
+  appealsReviewed Appeal[]         @relation("AppealReviewer")
+  auditEntries    AuditLog[]
+
+  @@index([organizationId])
+}
+
+model Organization {
+  id                 String                @id @default(cuid())
+  name               String
+  domain             String                @unique
+  registrationNumber String
+  website            String?
+  verificationStatus OrgVerificationStatus @default(PENDING)
+  reviewNote         String?
+  blacklisted        Boolean               @default(false)
+  createdAt          DateTime              @default(now())
+
+  members        User[]
+  offers         Offer[]
+  consents       Consent[]
+  reportsAgainst FraudReport[]    @relation("ReportedOrg")
+  blacklistings  BlacklistEntry[] @relation("BlacklistedOrg")
+
+  @@index([verificationStatus])
+}
+
+model Offer {
+  id                 String             @id @default(cuid())
+  publicId           String             @unique
+  candidateId        String
+  candidate          User               @relation("CandidateOffers", fields: [candidateId], references: [id])
+  organizationId     String?
+  organization       Organization?      @relation(fields: [organizationId], references: [id])
+  companyName        String
+  roleTitle          String
+  location           String?
+  ctc                Int
+  fixedPay           Int
+  variablePay        Int
+  joiningDate        DateTime?
+  validUntil         DateTime?
+  source             OfferSource
+  verificationStatus VerificationStatus @default(PENDING_VERIFICATION)
+  status             OfferStatus        @default(OFFERED)
+  fingerprint        String
+  signature          String?
+  aiRiskScore        Int?
+  aiSummary          String?
+  riskFlags          Json?
+  duplicateOfId      String?
+  duplicateOf        Offer?             @relation("Duplicates", fields: [duplicateOfId], references: [id])
+  duplicates         Offer[]            @relation("Duplicates")
+  rejectionReason    String?
+  issuedById         String?
+  issuedBy           User?              @relation("IssuedOffers", fields: [issuedById], references: [id])
+  reviewedById       String?
+  reviewedBy         User?              @relation("ReviewedOffers", fields: [reviewedById], references: [id])
+  reviewedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  document OfferDocument?
+  reports  FraudReport[]
+
+  @@index([candidateId, createdAt])
+  @@index([organizationId, verificationStatus])
+  @@index([fingerprint])
+  @@index([verificationStatus, companyName, roleTitle])
+}
+
+/// Offer letters are stored encrypted at rest (AES-256-GCM); only metadata is in the clear.
+model OfferDocument {
+  id            String  @id @default(cuid())
+  offerId       String  @unique
+  offer         Offer   @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  sha256        String
+  iv            Bytes
+  authTag       Bytes
+  ciphertext    Bytes
+  extractedText String?
+
+  @@index([sha256])
+}
+
+/// Candidate-controlled, field-scoped, revocable permission for one organization to view their offers.
+model Consent {
+  id             String         @id @default(cuid())
+  candidateId    String
+  candidate      User           @relation(fields: [candidateId], references: [id])
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  fields         ConsentField[]
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([candidateId, organizationId])
+  @@index([organizationId])
+}
+
+model FraudReport {
+  id                 String         @id @default(cuid())
+  reporterId         String
+  reporter           User           @relation("Reporter", fields: [reporterId], references: [id])
+  offerId            String?
+  offer              Offer?         @relation(fields: [offerId], references: [id])
+  subjectType        SubjectType
+  subjectUserId      String?
+  subjectUser        User?          @relation("ReportedUser", fields: [subjectUserId], references: [id])
+  subjectOrgId       String?
+  subjectOrg         Organization?  @relation("ReportedOrg", fields: [subjectOrgId], references: [id])
+  category           ReportCategory
+  description        String
+  evidence           String
+  status             ReportStatus   @default(OPEN)
+  reviewerId         String?
+  reviewer           User?          @relation("Reviewer", fields: [reviewerId], references: [id])
+  investigationNotes String?
+  decisionReason     String?
+  decidedAt          DateTime?
+  createdAt          DateTime       @default(now())
+
+  blacklistEntry BlacklistEntry?
+
+  @@index([status, createdAt])
+}
+
+/// A blacklist entry can only exist as the outcome of an upheld fraud report.
+model BlacklistEntry {
+  id            String        @id @default(cuid())
+  reportId      String        @unique
+  report        FraudReport   @relation(fields: [reportId], references: [id])
+  subjectType   SubjectType
+  subjectUserId String?
+  subjectUser   User?         @relation("BlacklistedUser", fields: [subjectUserId], references: [id])
+  subjectOrgId  String?
+  subjectOrg    Organization? @relation("BlacklistedOrg", fields: [subjectOrgId], references: [id])
+  reason        String
+  active        Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  liftedAt      DateTime?
+
+  appeals Appeal[]
+
+  @@index([active])
+}
+
+model Appeal {
+  id               String         @id @default(cuid())
+  blacklistEntryId String
+  blacklistEntry   BlacklistEntry @relation(fields: [blacklistEntryId], references: [id])
+  appellantId      String
+  appellant        User           @relation("Appellant", fields: [appellantId], references: [id])
+  explanation      String
+  status           AppealStatus   @default(PENDING)
+  reviewerId       String?
+  reviewer         User?          @relation("AppealReviewer", fields: [reviewerId], references: [id])
+  decisionReason   String?
+  createdAt        DateTime       @default(now())
+  decidedAt        DateTime?
+
+  @@index([status])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+/// Append-only, hash-chained audit trail. Each entry's hash covers the previous hash,
+/// so any edit or deletion breaks the chain and is detectable.
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json
+  prevHash   String
+  hash       String   @unique
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+}
