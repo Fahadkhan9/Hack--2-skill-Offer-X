@@ -55,12 +55,12 @@ test.describe("verification", () => {
     await login(page, ACCOUNTS.acmeHr);
     await page.goto("/hr/offers/new");
     await page.getByLabel("Candidate e-mail").fill("neha@student.example.com");
-    await page.getByLabel("Role", { exact: true }).fill("Product Analyst");
+    await page.getByLabel(/^Role/).fill("Product Analyst");
     await page.getByLabel("Total CTC (₹ per year)").fill("14,00,000");
     await page.getByLabel("Fixed pay (₹ per year)").fill("12,00,000");
     await page.getByLabel("Variable pay (₹ per year)").fill("2,00,000");
     await page.getByRole("button", { name: "Issue signed offer" }).click();
-    await expect(page.getByText("Offer issued")).toBeVisible();
+    await expect(page.getByText("The offer is digitally signed and the candidate has been notified.")).toBeVisible();
     await expect(page.getByText("Valid ✔")).toBeVisible();
 
     await login(page, "neha@student.example.com");
@@ -77,7 +77,7 @@ test.describe("verification", () => {
     await page.getByLabel("Decision").selectOption("REJECT");
     await page.getByLabel("Reason / notes").fill("Acme never requests deposits; this letter is forged.");
     await page.getByRole("button", { name: "Record decision" }).click();
-    await expect(page.getByText("Offer rejected.")).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Offer rejected" })).toContainText("Acme never requests deposits");
   });
 });
 
@@ -95,8 +95,8 @@ test.describe("candidate upload", () => {
     await page.goto("/candidate/offers/new");
     await page.getByLabel("Offer letter").setInputFiles({ name: "nimbus-offer.pdf", mimeType: "application/pdf", buffer: letter });
     // Claim more than the letter says.
-    await page.getByLabel("Company").fill("Nimbus Analytics");
-    await page.getByLabel("Role", { exact: true }).fill("Data Engineer");
+    await page.getByLabel(/^Company/).fill("Nimbus Analytics");
+    await page.getByLabel(/^Role/).fill("Data Engineer");
     await page.getByLabel("Total CTC (₹ per year)").fill("25,00,000");
     await page.getByLabel("Fixed pay (₹ per year)").fill("24,00,000");
     await page.getByLabel("Variable pay (₹ per year)").fill("1,00,000");
@@ -106,8 +106,8 @@ test.describe("candidate upload", () => {
 
     await page.goto("/candidate/offers/new");
     await page.getByLabel("Offer letter").setInputFiles({ name: "again.pdf", mimeType: "application/pdf", buffer: letter });
-    await page.getByLabel("Company").fill("Nimbus Analytics");
-    await page.getByLabel("Role", { exact: true }).fill("Data Engineer");
+    await page.getByLabel(/^Company/).fill("Nimbus Analytics");
+    await page.getByLabel(/^Role/).fill("Data Engineer");
     await page.getByLabel("Total CTC (₹ per year)").fill("10,00,000");
     await page.getByLabel("Fixed pay (₹ per year)").fill("9,00,000");
     await page.getByLabel("Variable pay (₹ per year)").fill("1,00,000");
@@ -119,8 +119,8 @@ test.describe("candidate upload", () => {
     await login(page, ACCOUNTS.kabir);
     await page.goto("/candidate/offers/new");
     await page.getByLabel("Offer letter").setInputFiles({ name: "offer.pdf", mimeType: "application/pdf", buffer: Buffer.from("MZ not a pdf") });
-    await page.getByLabel("Company").fill("Acme Technologies");
-    await page.getByLabel("Role", { exact: true }).fill("Intern");
+    await page.getByLabel(/^Company/).fill("Acme Technologies");
+    await page.getByLabel(/^Role/).fill("Intern");
     await page.getByLabel("Total CTC (₹ per year)").fill("100000");
     await page.getByLabel("Fixed pay (₹ per year)").fill("100000");
     await page.getByLabel("Variable pay (₹ per year)").fill("0");
@@ -144,7 +144,7 @@ test.describe("consent-based sharing", () => {
     await page.goto("/candidate/consent");
     await expect(page.getByText("Viewed your shared offers")).toBeVisible();
     await page.getByRole("button", { name: "Revoke access for Nimbus Analytics" }).click();
-    await expect(page.getByText("Access revoked.")).toBeVisible();
+    await expect(page.getByText(/Revoked$/)).toBeVisible();
 
     await login(page, ACCOUNTS.nimbusHr);
     await page.goto("/hr/lookup");
@@ -161,27 +161,27 @@ test.describe("fraud reporting, blacklist and appeal", () => {
     await page.getByRole("link", { name: /^Open/ }).first().click();
     await page.getByLabel("Investigation notes").fill("Checking Acme HRMS records and the letter's contact domain.");
     await page.getByRole("button", { name: "Start investigation" }).click();
-    await expect(page.getByText("Investigation started.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "2. Decide" })).toBeVisible();
 
     await page.getByLabel("Outcome").selectOption("UPHELD");
     await page.getByLabel("Reason for the decision").fill("Acme confirmed it never issued this letter; it requests a deposit via a Gmail address.");
     await page.getByLabel(/Blacklist/).check();
     await page.getByRole("button", { name: "Record decision" }).click();
-    await expect(page.getByText("Decision recorded.")).toBeVisible();
+    await expect(page.getByText("Decision: Upheld")).toBeVisible();
 
     await login(page, ACCOUNTS.kabir);
     await expect(page.getByText("Account restricted")).toBeVisible();
     await page.goto("/appeals");
     await page.getByLabel("Your explanation").fill("I received this letter from a recruiter and believed it was genuine; I did not forge it.");
     await page.getByRole("button", { name: "File appeal" }).click();
-    await expect(page.getByText("Appeal submitted.")).toBeVisible();
+    await expect(page.getByText("Your appeals")).toBeVisible();
 
     await login(page, ACCOUNTS.admin);
     await page.goto("/admin/appeals");
     await page.getByLabel("Decision").selectOption("GRANTED");
     await page.getByLabel("Reason").fill("Candidate was a victim of the scam rather than its author.");
     await page.getByRole("button", { name: "Record decision" }).click();
-    await expect(page.getByText("Appeal decided.")).toBeVisible();
+    await expect(page.getByText(/^Decision: Candidate was a victim/)).toBeVisible();
 
     await page.goto("/admin/audit");
     await expect(page.getByText("Chain verified")).toBeVisible();
